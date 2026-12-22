@@ -1,5 +1,5 @@
 from __future__ import annotations
-import os, json, datetime
+import json, datetime
 import streamlit as st
 import pandas as pd
 from dotenv import load_dotenv
@@ -16,12 +16,12 @@ from src.profiling import profile_df
 from src.candidates import propose_candidates
 from src.guardrails import audit_and_fix
 from src.render import render_vegalite
-from src.gemini_client import call_gemini, VizPlan
+from src.gemini_client import call_gemini
 
 load_dotenv()
 
-st.set_page_config(page_title="AutoViz with Gemini", layout="wide")
-st.title("AutoViz with Gemini")
+st.set_page_config(page_title="(Better) Dataviz", layout="wide")
+st.title("(Better) DataViz")
 
 with st.sidebar:
     st.header("Data Source")
@@ -44,6 +44,13 @@ def _load_url(url: str, sheet: str|None):
     return load_from_url(url, sheet)
 
 def _json_safe_value(v):
+    if v is None:
+        return None
+    try:
+        if pd.isna(v):
+            return None
+    except (TypeError, ValueError):
+        pass
     if isinstance(v, (pd.Timestamp, datetime.datetime, datetime.date)):
         return v.isoformat()
     if isinstance(v, (np.integer, np.floating)):
@@ -128,6 +135,15 @@ def _resolve_visualization_plan(
     return _build_fallback_plan(df, candidates)
 
 
+def _download_visualization_spec(spec: dict) -> None:
+    st.download_button(
+        "Download Vega-Lite Spec",
+        data=json.dumps(spec, indent=2),
+        file_name="viz.json",
+        mime="application/json",
+    )
+
+
 if run_btn:
     df = None
     try:
@@ -182,9 +198,4 @@ if run_btn:
                 for n in notices:
                     st.write(f"- {n}")
 
-        st.download_button(
-            "Download Vega-Lite Spec",
-            data = json.dumps(spec, indent=2),
-            filename = "viz.json",
-            mime = "application/json"
-        )
+        _download_visualization_spec(spec)

@@ -1,2 +1,29 @@
 .env
+.env.*
+!.env.example
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Coverage and test reports
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+coverage-*.xml
+junit*.xml
+
+# Build and packaging output
+build/
+dist/
+*.egg-info/
 
