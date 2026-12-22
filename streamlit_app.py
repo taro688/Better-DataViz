@@ -6,7 +6,12 @@ from dotenv import load_dotenv
 import numpy as np
 
 
-from src.io_loader import load_from_bytes, load_from_url, SUPPORTED_EXTS
+from src.io_loader import (
+    load_from_bytes,
+    load_from_url,
+    url_ingestion_available,
+    SUPPORTED_EXTS,
+)
 from src.profiling import profile_df
 from src.candidates import propose_candidates
 from src.guardrails import audit_and_fix
@@ -21,7 +26,11 @@ st.title("AutoViz with Gemini")
 with st.sidebar:
     st.header("Data Source")
     up = st.file_uploader("Upload file", type=[e.lstrip(".") for e in SUPPORTED_EXTS])
-    url = st.text_input("Or enter URL")
+    if url_ingestion_available():
+        url = st.text_input("Or enter URL")
+    else:
+        url = ""
+        st.caption("URL ingestion is disabled. It requires an explicit host allowlist.")
     sheet = st.text_input("Excel sheet name (optional)")
     task = st.text_input("Task / question (optional)", "Compare trends over time if present; otherwise show a useful overview.")
     run_btn = st.button("Run AutoViz", type="primary")
