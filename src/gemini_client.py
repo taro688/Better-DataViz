@@ -5,12 +5,15 @@ from pydantic import BaseModel, Field
 
 
 try:
-    import google.generativeai as genai
+    from google import genai
+    from google.genai import types
 except Exception:
     genai = None
+    types = None
 
 
-DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-pro")
+DEFAULT_MODEL = "gemini-2.5-pro"
+DEFAULT_TIMEOUT_SECONDS = 15.0
 
 
 class VizPlan(BaseModel):
@@ -43,10 +46,20 @@ SCHEMA = {
 
 def call_gemini(task: str, profile: Dict[str, Any], candidates: Any) -> VizPlan | None:
     api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key or genai is None:
+    if not api_key:
         return None
-    genai.configure(api_key=api_key)
-    model = genai.GenerativeModel(DEFAULT_MODEL)
+    if genai is None or types is None:
+        return None
+
+    model = os.getenv("GEMINI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
+    timeout_text = os.getenv("GEMINI_TIMEOUT_SECONDS", str(DEFAULT_TIMEOUT_SECONDS))
+    try:
+        timeout_seconds = float(timeout_text)
+        if timeout_seconds <= 0:
+            return None
+    except ValueError:
+        return None
+
     prompt = (
         f"{SYSTEM_PROMPT}\n\n"
         f"JSON schema (strict):\n{json.dumps(SCHEMA)}\n\n"
@@ -55,8 +68,24 @@ def call_gemini(task: str, profile: Dict[str, Any], candidates: Any) -> VizPlan 
         f"CANDIDATES:\n{json.dumps(candidates)}\n\n"
         "Return ONLY JSON that matches the schema."
     )
-    resp = model.generate_content(
-        prompt,
-        generation_config={"response_mime_type": "application/json"}
-    )
-    return VizPlan.model_validate_json(resp.text)
+    try:
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=int(timeout_seconds * 1000)
+            ),
+        )
+        response = client.models.generate_content(
+            model=model,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=VizPlan,
+            ),
+        )
+        response_text = getattr(response, "text", None)
+        if not response_text or not response_text.strip():
+            return None
+        return VizPlan.model_validate_json(response_text)
+    except Exception:
+        return None
